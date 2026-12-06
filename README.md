@@ -44,11 +44,9 @@ Ini adalah prototipe/demo statis. Akun dan skor disimpan di `localStorage` brows
 - Untuk penggunaan sekolah sungguhan, integrasikan layanan autentikasi dan database seperti Supabase/Firebase dengan aturan akses server-side. Jangan menyimpan password mentah di localStorage.
 
 ## Audio
-Pelafalan menggunakan Web Speech API browser. Script menunggu daftar suara dimuat dan memilih suara Arab (`ar-*`) bila tersedia. Kualitas/ketersediaan suara bergantung pada perangkat.
+Tombol pelafalan sekarang mencoba memutar audio Bahasa Arab dari layanan TTS online terlebih dahulu, sehingga tidak harus bergantung pada paket suara Arab yang terpasang di Windows/Chrome. Jika layanan online gagal, website mencoba memakai suara Arab lokal yang tersedia di browser. Koneksi internet diperlukan untuk jalur audio online.
 
 ### Jika tombol speaker tidak bersuara
-1. Buka website dengan Google Chrome atau Microsoft Edge terbaru.
-2. Pastikan volume perangkat tidak mute dan tab/browser tidak dibisukan.
-3. Klik ikon gembok di samping alamat website dan pastikan suara diizinkan.
-4. Jika muncul pesan suara Arab belum tersedia, pasang paket suara Arab di Windows: **Settings → Time & language → Speech → Manage voices → Add voices → Arabic** (nama menu bisa sedikit berbeda), lalu tutup-buka browser.
-5. Setelah itu muat ulang website dan coba tombol speaker lagi.
+1. Pastikan laptop tersambung ke internet.
+2. Pastikan volume laptop dan tab Chrome tidak dibisukan.
+3. Coba klik tombol speaker sekali lagi. Jika jaringan sekolah memblokir layanan audio, coba jaringan lain.

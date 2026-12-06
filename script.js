@@ -4,47 +4,62 @@ const vocab = [
 const filters=["Semua","Sekolah","Luar kelas","Pegunungan","Kota","Umum","Sifat"];
 let activeFilter="Semua";
 const grid=document.getElementById("vocabGrid"), search=document.getElementById("vocabSearch");
-// Audio Arab: tunggu daftar suara browser dimuat, pilih suara Arab jika tersedia,
-// lalu beri pesan yang jelas jika browser/perangkat gagal memutar suara.
-let arabicVoiceCache = null;
-function loadSpeechVoices(){
-  return new Promise(resolve=>{
-    if(!('speechSynthesis' in window)){resolve([]);return;}
-    const current=speechSynthesis.getVoices();
-    if(current.length){resolve(current);return;}
-    let finished=false;
-    const done=()=>{if(finished)return;finished=true;resolve(speechSynthesis.getVoices());};
-    speechSynthesis.addEventListener?.('voiceschanged',done,{once:true});
-    setTimeout(done,1400);
-  });
-}
-async function speak(text){
+// Audio Arab: gunakan audio TTS online sebagai jalur utama agar tidak bergantung
+// pada paket suara Arab Windows/Chrome. Jika layanan online gagal, coba suara lokal.
+let arabicAudioPlayer = null;
+function playLocalArabicSpeech(text){
   if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){
-    alert('Browser ini belum mendukung audio otomatis. Coba buka website dengan Google Chrome atau Microsoft Edge versi terbaru.');
+    alert('Audio online tidak dapat diputar dan browser tidak mendukung suara bawaan. Periksa koneksi internet, lalu coba lagi.');
+    return;
+  }
+  const voices=speechSynthesis.getVoices();
+  const ar=voices.find(v=>/^ar([_-]|$)/i.test(v.lang)) || voices.find(v=>String(v.lang).toLowerCase().includes('ar'));
+  if(!ar){
+    alert('Audio Bahasa Arab online gagal dimuat. Periksa koneksi internet, lalu coba lagi.');
     return;
   }
   try{
     speechSynthesis.cancel();
-    const voices=arabicVoiceCache || await loadSpeechVoices();
-    arabicVoiceCache=voices;
-    const u=new SpeechSynthesisUtterance(String(text));
-    u.lang='ar-SA';
-    u.rate=0.78;
-    u.pitch=1;
-    const ar=voices.find(v=>/^ar([_-]|$)/i.test(v.lang)) || voices.find(v=>v.lang.toLowerCase().includes('ar'));
-    if(ar){u.voice=ar;u.lang=ar.lang;}
-    u.onerror=(event)=>{
-      console.warn('Arabic speech error:',event.error);
-      if(event.error==='not-allowed') alert('Audio diblokir browser. Klik ikon gembok di alamat website, izinkan suara/sound, lalu coba lagi.');
-      else if(event.error==='language-unavailable' || !ar) alert('Suara Bahasa Arab belum tersedia di perangkat ini. Tambahkan paket suara Bahasa Arab di pengaturan Windows, lalu muat ulang website.');
-      else alert('Audio gagal diputar. Periksa volume perangkat dan izin suara browser.');
-    };
-    u.onstart=()=>console.info('Memutar pelafalan Arab');
-    // Jeda singkat setelah cancel membantu Chrome memulai utterance baru.
-    setTimeout(()=>speechSynthesis.speak(u),120);
+    const utterance=new SpeechSynthesisUtterance(String(text));
+    utterance.voice=ar;
+    utterance.lang=ar.lang || 'ar-SA';
+    utterance.rate=0.78;
+    utterance.pitch=1;
+    speechSynthesis.speak(utterance);
   }catch(error){
-    console.error(error);
-    alert('Audio tidak dapat dijalankan. Coba muat ulang halaman atau gunakan Chrome/Edge.');
+    console.error('Local Arabic speech error:',error);
+    alert('Audio gagal diputar. Periksa koneksi internet dan pengaturan suara perangkat.');
+  }
+}
+function speak(text){
+  const phrase=String(text || '').trim();
+  if(!phrase)return;
+  if(arabicAudioPlayer){
+    arabicAudioPlayer.pause();
+    arabicAudioPlayer.currentTime=0;
+    arabicAudioPlayer=null;
+  }
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+
+  // Google Translate menyediakan pelafalan Arab tanpa perlu memasang voice pack.
+  // Audio diputar langsung dari klik pengguna; tidak memerlukan izin mikrofon.
+  const url='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&ttsspeed=0.8&q='+encodeURIComponent(phrase);
+  const player=new Audio(url);
+  arabicAudioPlayer=player;
+  player.preload='auto';
+  player.onended=()=>{if(arabicAudioPlayer===player)arabicAudioPlayer=null;};
+  player.onerror=()=>{
+    if(arabicAudioPlayer===player)arabicAudioPlayer=null;
+    console.warn('Online Arabic audio could not be loaded; trying installed Arabic voice.');
+    playLocalArabicSpeech(phrase);
+  };
+  const playback=player.play();
+  if(playback && typeof playback.catch==='function'){
+    playback.catch(error=>{
+      console.warn('Online Arabic audio playback failed:',error);
+      if(arabicAudioPlayer===player)arabicAudioPlayer=null;
+      playLocalArabicSpeech(phrase);
+    });
   }
 }
 function renderVocab(){const q=search.value.toLowerCase();const shown=vocab.filter(v=>(activeFilter==="Semua"||v[3]===activeFilter)&&(v[0].toLowerCase().includes(q)||v[1].toLowerCase().includes(q)));document.getElementById("vocabCount").textContent=`Menampilkan ${shown.length} dari ${vocab.length} kosakata`;grid.innerHTML=shown.map(v=>`<article class="vocab-card" tabindex="0" role="button" aria-label="Dengarkan ${v[0]}" data-word="${v[0]}"><button class="speak" aria-label="Putar audio">🔊</button><div class="vocab-emoji">${v[2]}</div><div class="arabic" lang="ar">${v[0]}</div><div class="meaning">${v[1]}</div><div class="category">${v[3]}</div></article>`).join("");grid.querySelectorAll(".vocab-card").forEach(c=>{const play=()=>{c.classList.add("playing");speak(c.dataset.word);setTimeout(()=>c.classList.remove("playing"),450)};c.addEventListener("click",play);c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();play()}})});}
@@ -76,7 +91,7 @@ const reading=[
 document.getElementById("readingLines").innerHTML=reading.map((r,i)=>`<div class="reading-line"><div><div class="arabic">${r[0]}</div><small>${r[1]}</small></div><button aria-label="Dengarkan kalimat ${i+1}">🔊</button></div>`).join("");
 document.querySelectorAll(".reading-line button").forEach((b,i)=>b.onclick=()=>{document.querySelectorAll(".reading-line").forEach((el,j)=>el.classList.toggle("active",i===j));speak(reading[i][0]);});
 document.getElementById("readAll").onclick=()=>{clearInterval(readTimer);let i=0;const play=()=>{document.querySelectorAll(".reading-line").forEach((el,j)=>el.classList.toggle("active",i===j));speak(reading[i][0]);i++;if(i<reading.length)readTimer=setTimeout(play,3600);};play();};
-document.getElementById("stopReading").onclick=()=>{clearTimeout(readTimer);speechSynthesis.cancel();};
+document.getElementById("stopReading").onclick=()=>{clearTimeout(readTimer);if(arabicAudioPlayer){arabicAudioPlayer.pause();arabicAudioPlayer.currentTime=0;arabicAudioPlayer=null;}if("speechSynthesis"in window)speechSynthesis.cancel();};
 
 const examples=[["الْحَدِيقَةُ جَمِيلَةٌ","Taman itu indah."],["الْمَدْرَسَةُ نَظِيفَةٌ","Sekolah itu bersih."],["الشَّجَرَةُ كَبِيرَةٌ","Pohon itu besar."],["الْفَصْلُ نَظِيفٌ","Kelas itu bersih."],["الْجَبَلُ عَالٍ","Gunung itu tinggi."],["السَّمَاءُ زَرْقَاءُ","Langit itu biru."],["الْمَاءُ نَظِيفٌ","Air itu bersih."],["الْمَدِينَةُ كَبِيرَةٌ","Kota itu besar."]];
 document.getElementById("examples").innerHTML=examples.map(e=>`<article class="example"><div class="arabic">${e[0]}</div><p>${e[1]}</p></article>`).join("");
@@ -104,7 +119,7 @@ document.getElementById("menuToggle").onclick=()=>document.getElementById("nav")
 document.querySelectorAll("#nav a").forEach(a=>a.addEventListener("click",()=>document.getElementById("nav").classList.remove("open")));
 let musicOn=false,audioCtx=null,osc=null;
 document.getElementById("musicToggle").onclick=()=>{musicOn=!musicOn;const btn=document.getElementById("musicToggle");if(musicOn){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.type="sine";osc.frequency.value=392;gain.gain.value=.012;osc.connect(gain);gain.connect(audioCtx.destination);osc.start();btn.innerHTML="♫ <span>Musik: Aktif</span>";}catch(e){btn.innerHTML="♫ <span>Musik tidak tersedia</span>";}}else{if(osc){osc.stop();osc=null;}btn.innerHTML="♫ <span>Musik: Mati</span>";}};
-window.addEventListener("beforeunload",()=>{if("speechSynthesis"in window)speechSynthesis.cancel();});
+window.addEventListener("beforeunload",()=>{if(arabicAudioPlayer)arabicAudioPlayer.pause();if("speechSynthesis"in window)speechSynthesis.cancel();});
 
 // Sistem akun demo berbasis browser (bukan autentikasi produksi).
 (()=>{
