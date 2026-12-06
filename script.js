@@ -4,7 +4,49 @@ const vocab = [
 const filters=["Semua","Sekolah","Luar kelas","Pegunungan","Kota","Umum","Sifat"];
 let activeFilter="Semua";
 const grid=document.getElementById("vocabGrid"), search=document.getElementById("vocabSearch");
-function speak(text){if(!("speechSynthesis" in window)){alert("Browser ini belum mendukung audio pelafalan.");return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="ar-SA";u.rate=.78;u.pitch=1;const voices=speechSynthesis.getVoices();const ar=voices.find(v=>v.lang.toLowerCase().startsWith("ar"));if(ar)u.voice=ar;speechSynthesis.speak(u);}
+// Audio Arab: tunggu daftar suara browser dimuat, pilih suara Arab jika tersedia,
+// lalu beri pesan yang jelas jika browser/perangkat gagal memutar suara.
+let arabicVoiceCache = null;
+function loadSpeechVoices(){
+  return new Promise(resolve=>{
+    if(!('speechSynthesis' in window)){resolve([]);return;}
+    const current=speechSynthesis.getVoices();
+    if(current.length){resolve(current);return;}
+    let finished=false;
+    const done=()=>{if(finished)return;finished=true;resolve(speechSynthesis.getVoices());};
+    speechSynthesis.addEventListener?.('voiceschanged',done,{once:true});
+    setTimeout(done,1400);
+  });
+}
+async function speak(text){
+  if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){
+    alert('Browser ini belum mendukung audio otomatis. Coba buka website dengan Google Chrome atau Microsoft Edge versi terbaru.');
+    return;
+  }
+  try{
+    speechSynthesis.cancel();
+    const voices=arabicVoiceCache || await loadSpeechVoices();
+    arabicVoiceCache=voices;
+    const u=new SpeechSynthesisUtterance(String(text));
+    u.lang='ar-SA';
+    u.rate=0.78;
+    u.pitch=1;
+    const ar=voices.find(v=>/^ar([_-]|$)/i.test(v.lang)) || voices.find(v=>v.lang.toLowerCase().includes('ar'));
+    if(ar){u.voice=ar;u.lang=ar.lang;}
+    u.onerror=(event)=>{
+      console.warn('Arabic speech error:',event.error);
+      if(event.error==='not-allowed') alert('Audio diblokir browser. Klik ikon gembok di alamat website, izinkan suara/sound, lalu coba lagi.');
+      else if(event.error==='language-unavailable' || !ar) alert('Suara Bahasa Arab belum tersedia di perangkat ini. Tambahkan paket suara Bahasa Arab di pengaturan Windows, lalu muat ulang website.');
+      else alert('Audio gagal diputar. Periksa volume perangkat dan izin suara browser.');
+    };
+    u.onstart=()=>console.info('Memutar pelafalan Arab');
+    // Jeda singkat setelah cancel membantu Chrome memulai utterance baru.
+    setTimeout(()=>speechSynthesis.speak(u),120);
+  }catch(error){
+    console.error(error);
+    alert('Audio tidak dapat dijalankan. Coba muat ulang halaman atau gunakan Chrome/Edge.');
+  }
+}
 function renderVocab(){const q=search.value.toLowerCase();const shown=vocab.filter(v=>(activeFilter==="Semua"||v[3]===activeFilter)&&(v[0].toLowerCase().includes(q)||v[1].toLowerCase().includes(q)));document.getElementById("vocabCount").textContent=`Menampilkan ${shown.length} dari ${vocab.length} kosakata`;grid.innerHTML=shown.map(v=>`<article class="vocab-card" tabindex="0" role="button" aria-label="Dengarkan ${v[0]}" data-word="${v[0]}"><button class="speak" aria-label="Putar audio">🔊</button><div class="vocab-emoji">${v[2]}</div><div class="arabic" lang="ar">${v[0]}</div><div class="meaning">${v[1]}</div><div class="category">${v[3]}</div></article>`).join("");grid.querySelectorAll(".vocab-card").forEach(c=>{const play=()=>{c.classList.add("playing");speak(c.dataset.word);setTimeout(()=>c.classList.remove("playing"),450)};c.addEventListener("click",play);c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();play()}})});}
 document.getElementById("filters").innerHTML=filters.map(f=>`<button class="filter-btn ${f==="Semua"?"active":""}" data-filter="${f}">${f}</button>`).join("");
 document.getElementById("filters").addEventListener("click",e=>{if(e.target.dataset.filter){activeFilter=e.target.dataset.filter;document.querySelectorAll(".filter-btn").forEach(b=>b.classList.toggle("active",b===e.target));renderVocab();}});

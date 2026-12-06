@@ -44,4 +44,11 @@ Ini adalah prototipe/demo statis. Akun dan skor disimpan di `localStorage` brows
 - Untuk penggunaan sekolah sungguhan, integrasikan layanan autentikasi dan database seperti Supabase/Firebase dengan aturan akses server-side. Jangan menyimpan password mentah di localStorage.
 
 ## Audio
-Pelafalan menggunakan Web Speech API browser dengan bahasa `ar-SA`. Suara yang tersedia dan kualitasnya bergantung pada perangkat/browser. Aktifkan/pasang voice Arabic pada sistem operasi bila audio Arab belum tersedia.
+Pelafalan menggunakan Web Speech API browser. Script menunggu daftar suara dimuat dan memilih suara Arab (`ar-*`) bila tersedia. Kualitas/ketersediaan suara bergantung pada perangkat.
+
+### Jika tombol speaker tidak bersuara
+1. Buka website dengan Google Chrome atau Microsoft Edge terbaru.
+2. Pastikan volume perangkat tidak mute dan tab/browser tidak dibisukan.
+3. Klik ikon gembok di samping alamat website dan pastikan suara diizinkan.
+4. Jika muncul pesan suara Arab belum tersedia, pasang paket suara Arab di Windows: **Settings → Time & language → Speech → Manage voices → Add voices → Arabic** (nama menu bisa sedikit berbeda), lalu tutup-buka browser.
+5. Setelah itu muat ulang website dan coba tombol speaker lagi.
